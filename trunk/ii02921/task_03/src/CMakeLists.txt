@@ -18,10 +18,18 @@ add_executable(task_03
 # ==========================================
 # 🔑 КЛЮЧЕВАЯ СТРОКА: заставляем Google Test использовать 
 # ту же CRT (динамическую), что и наш проект
+
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 
-add_subdirectory(third_party/googletest)
 
+include(FetchContent)
+FetchContent_Declare(
+  googletest
+  URL https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE   # ← добавьте эту строку
+)
+
+FetchContent_MakeAvailable(googletest)
 # ==========================================
 # 3. НАСТРОЙКА ТЕСТОВ
 # ==========================================
