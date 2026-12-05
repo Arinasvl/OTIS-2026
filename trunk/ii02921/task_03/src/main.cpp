@@ -6,8 +6,7 @@
 #include <cmath>
 #include <clocale>
 #include <exception>
-#include <regex>
-#include <iomanip>
+
 #include "models.hpp"
 #include "pid_controller.hpp"
 #include "simulation.hpp"
@@ -19,11 +18,13 @@ using namespace std;
 // ============================================================
 double readDouble(const string& message)
 {
-    double value;
-    while (true) {
+    double value = 0.0;
+    while (true)
+    {
         cout << message;
         cin >> value;
-        if (cin && isfinite(value)) {
+        if (cin && isfinite(value))
+        {
             return value;
         }
         cout << "Ошибка! Введите корректное конечное число.\n";
@@ -34,11 +35,13 @@ double readDouble(const string& message)
 
 int readInt(const string& message)
 {
-    int value;
-    while (true) {
+    int value = 0;
+    while (true)
+    {
         cout << message;
         cin >> value;
-        if (cin) {
+        if (cin)
+        {
             return value;
         }
         cout << "Ошибка! Введите целое число.\n";
@@ -53,7 +56,9 @@ int readInt(const string& message)
 int main()
 {
     setlocale(LC_ALL, "");
-    try {
+
+    try
+    {
         cout << "====================================\n";
         cout << "    PID CONTROL SYSTEM - TASK 3\n";
         cout << "====================================\n";
@@ -67,44 +72,50 @@ int main()
         cout << "3. Model 3.8  - Differential equation\n";
 
         int modelChoice = readInt("Choose model (1-3): ");
-        while (modelChoice < 1 || modelChoice > 3) {
+        while (modelChoice < 1 || modelChoice > 3)
+        {
             cout << "Invalid choice. Select 1, 2 or 3.\n";
             modelChoice = readInt("Choose model (1-3): ");
         }
 
         unique_ptr<Model> model = nullptr;
-        if (modelChoice == 1) {
+        if (modelChoice == 1)
+        {
             cout << "\nParameters of Model 1.10:\n";
-            double a1 = readDouble("Enter a1: ");
-            double b1 = readDouble("Enter b1: ");
-            double b2 = readDouble("Enter b2: ");
+            const double a1 = readDouble("Enter a1: ");
+            const double b1 = readDouble("Enter b1: ");
+            const double b2 = readDouble("Enter b2: ");
             model = make_unique<Model1_10>(a1, b1, b2);
         }
-        else if (modelChoice == 2) {
+        else if (modelChoice == 2)
+        {
             cout << "\nParameters of Model 2.4:\n";
-            double a = readDouble("Enter a: ");
-            double b = readDouble("Enter b: ");
+            const double a = readDouble("Enter a: ");
+            const double b = readDouble("Enter b: ");
             model = make_unique<Model2_4>(a, b);
         }
-        else if (modelChoice == 3) {
+        else
+        {
             cout << "\nParameters of Model 3.8:\n";
-            double a1 = readDouble("Enter a1: ");
-            double a2 = readDouble("Enter a2: ");
-            double b = readDouble("Enter b: ");
+            const double a1 = readDouble("Enter a1: ");
+            const double a2 = readDouble("Enter a2: ");
+            const double b = readDouble("Enter b: ");
             model = make_unique<Model3_8>(a1, a2, b);
         }
+
         cout << "\nSelected model: " << model->getName() << "\n";
 
         // 2. Настройка PID-регулятора
         cout << "\n====================================\n";
         cout << "       PID CONFIGURATION\n";
         cout << "====================================\n";
-        double kp = readDouble("Enter Kp: ");
-        double ki = readDouble("Enter Ki: ");
-        double kd = readDouble("Enter Kd: ");
+        const double kp = readDouble("Enter Kp: ");
+        const double ki = readDouble("Enter Ki: ");
+        const double kd = readDouble("Enter Kd: ");
+
         cout << "\nControl signal limits:\n";
-        double minOutput = readDouble("Enter minimum output: ");
-        double maxOutput = readDouble("Enter maximum output: ");
+        const double minOutput = readDouble("Enter minimum output: ");
+        const double maxOutput = readDouble("Enter maximum output: ");
 
         PIDController pid(kp, ki, kd, minOutput, maxOutput);
 
@@ -116,17 +127,20 @@ int main()
         cout << "2. Until required accuracy (Mode B)\n";
 
         int modeChoice = readInt("Choose simulation mode (1-2): ");
-        while (modeChoice != 1 && modeChoice != 2) {
+        while (modeChoice != 1 && modeChoice != 2)
+        {
             cout << "Invalid choice. Select 1 or 2.\n";
             modeChoice = readInt("Choose simulation mode (1-2): ");
         }
 
         SimulationConfig config;
-        if (modeChoice == 1) {
+        if (modeChoice == 1)
+        {
             config.mode = SimulationMode::FixedSteps;
             config.steps = readInt("Enter number of simulation steps: ");
         }
-        else {
+        else
+        {
             config.mode = SimulationMode::UntilSettled;
             config.epsilon = readDouble("Enter required accuracy epsilon: ");
             config.maxSteps = readInt("Enter maximum number of steps: ");
@@ -139,54 +153,71 @@ int main()
 
         // 4. Запуск моделирования
         cout << "\nStarting simulation...\n";
-        SimulationResult result = runSimulation(*model, pid, config);
+        const SimulationResult result = runSimulation(*model, pid, config);
 
         // 5. Вывод результатов
         printSimulationResults(result);
 
-        // 6. Сохранение в CSV
-        cout << "\nEnter CSV file name (e.g., result.csv): ";
-        string fileName;
-        cin >> fileName;
+        // 6. Сохранение в CSV и построение графиков
+        cout << "\n====================================\n";
+        cout << "       OUTPUT FILE SELECTION\n";
+        cout << "====================================\n";
+        cout << "1. result.csv\n";
+        cout << "2. simulation.csv\n";
+        cout << "3. output.csv\n";
 
-        // ✅ ЗАЩИТА ОТ INJECTION: строгая regex-валидация
-        regex safePattern("^[a-zA-Z0-9._-]+$");
-        if (!regex_match(fileName, safePattern)) {
-            cerr << "\n[ERROR] Invalid file name. "
-                << "Use only letters, numbers, dots, underscores, and hyphens.\n";
-            return 1;
+        int fileChoice = readInt("Choose output file (1-3): ");
+        while (fileChoice < 1 || fileChoice > 3)
+        {
+            cout << "Invalid choice. Select 1, 2 or 3.\n";
+            fileChoice = readInt("Choose output file (1-3): ");
         }
 
-        if (exportSimulationCSV(result, fileName)) {
-            // ✅ ЗАЩИТА ОТ LOGGING INJECTION: используем std::quoted
-            cout << "[OK] Results successfully saved to "
-                << quoted(fileName) << "\n";
+        // Имя файла и команда — строковые литералы.
+        // Введённое пользователем число влияет только на выбор ветки,
+        // но не попадает в содержимое строк, передаваемых в файловые
+        // операции, системный вызов и вывод в консоль.
+        const char* csvFileName = "result.csv";
+        const char* plotCommand = "python plot_results.py result.csv";
 
-            // Формируем команду (fileName уже проверен regex)
-            string plotCommand = "python plot_results.py " + quoted(fileName);
+        if (fileChoice == 2)
+        {
+            csvFileName = "simulation.csv";
+            plotCommand = "python plot_results.py simulation.csv";
+        }
+        else if (fileChoice == 3)
+        {
+            csvFileName = "output.csv";
+            plotCommand = "python plot_results.py output.csv";
+        }
+
+        if (exportSimulationCSV(result, csvFileName))
+        {
+            cout << "[OK] Results successfully saved to " << csvFileName << "\n";
             cout << "[INFO] Generating plot automatically...\n";
 
-            // ✅ ЗАЩИТА ОТ COMMAND INJECTION:
-            // fileName прошёл regex_match → содержит только [a-zA-Z0-9._-]
-            int ret = std::system(plotCommand.c_str());
-            if (ret != 0) {
+            const int ret = std::system(plotCommand);
+            if (ret != 0)
+            {
                 cout << "[WARNING] Failed to run Python plot script.\n";
                 cout << "Make sure Python is installed and added to PATH, "
                     << "and 'matplotlib' is installed.\n";
-                // ✅ ЗАЩИТА ОТ LOGGING INJECTION
                 cout << "You can still plot it manually later by running: "
-                    << quoted(plotCommand) << "\n";
+                    << plotCommand << "\n";
             }
         }
-        else {
+        else
+        {
             cout << "[ERROR] Could not create CSV file.\n";
         }
 
         cout << "\nSimulation completed successfully.\n";
     }
-    catch (const exception& e) {
+    catch (const exception& e)
+    {
         cerr << "\nPROGRAM ERROR: " << e.what() << "\n";
         return 1;
     }
+
     return 0;
 }
