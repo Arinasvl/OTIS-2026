@@ -11,6 +11,7 @@ using namespace std;
 
 // ============================================================
 // ПРОВЕРКА ПАРАМЕТРОВ
+// Все проверки плоские: ни одного if внутри другого if.
 // ============================================================
 static void validateConfig(const SimulationConfig& config)
 {
@@ -79,11 +80,9 @@ SimulationResult runSimulation(
         return result;
     }
 
-    int totalSteps = config.steps;
-    if (config.mode == SimulationMode::UntilSettled)
-    {
-        totalSteps = config.maxSteps;
-    }
+    const int totalSteps = (config.mode == SimulationMode::FixedSteps)
+        ? config.steps
+        : config.maxSteps;
 
     for (int i = 1; i <= totalSteps; i++)
     {
@@ -93,12 +92,9 @@ SimulationResult runSimulation(
 
         if (!isfinite(nextY))
         {
-            if (!isfinite(nextY))
-            {
-                throw SimulationError(
-                    "The mathematical model returned a non-finite value"
-                );
-            }
+            throw SimulationError(
+                "The mathematical model returned a non-finite value"
+            );
         }
 
         y = nextY;

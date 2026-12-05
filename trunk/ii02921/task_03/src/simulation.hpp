@@ -12,9 +12,7 @@
 class SimulationError : public std::runtime_error
 {
 public:
-    explicit SimulationError(const std::string& message)
-        : std::runtime_error(message)
-    {}
+    using std::runtime_error::runtime_error;
 };
 
 /**
