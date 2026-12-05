@@ -5,31 +5,9 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
-#include <cctype>
+#include <filesystem>
 
 using namespace std;
-
-// ============================================================
-// ВАЛИДАЦИЯ ИМЕНИ ФАЙЛА (защита от Path Injection)
-// ============================================================
-static bool isValidFileName(const string& filename)
-{
-    if (filename.empty()) {
-        return false;
-    }
-    // Запрещаем обход директорий
-    if (filename.find("..") != string::npos) {
-        return false;
-    }
-    // Разрешаем только безопасные символы
-    for (char c : filename) {
-        if (!std::isalnum(static_cast<unsigned char>(c)) &&
-            c != '.' && c != '_' && c != '-') {
-            return false;
-        }
-    }
-    return true;
-}
 
 // ============================================================
 // ПРОВЕРКА ПАРАМЕТРОВ
@@ -173,21 +151,39 @@ void printSimulationResults(const SimulationResult& result)
 }
 
 // ============================================================
-// ЭКСПОРТ В CSV (с защитой от Path Injection)
+// ЭКСПОРТ В CSV (с защитой от Path Injection через std::filesystem)
 // ============================================================
 bool exportSimulationCSV(
     const SimulationResult& result,
     const string& fileName
 )
 {
-    // ✅ ЗАЩИТА ОТ PATH INJECTION
-    if (!isValidFileName(fileName)) {
+    // ✅ ЗАЩИТА ОТ PATH INJECTION: используем std::filesystem
+    filesystem::path filePath(fileName);
+
+    // Нормализуем путь (убираем .., ., лишние слеши)
+    filesystem::path normalizedPath = filePath.lexically_normal();
+
+    // Проверяем, что путь не выходит за пределы текущей директории
+    if (normalizedPath.is_absolute() ||
+        normalizedPath.string().find("..") != string::npos) {
         throw invalid_argument(
-            "Invalid file name: contains forbidden characters or path traversal"
+            "Invalid file name: absolute paths and parent directory references are not allowed"
         );
     }
 
-    ofstream file(fileName);
+    // Проверяем, что имя файла содержит только безопасные символы
+    string filename = normalizedPath.filename().string();
+    for (char c : filename) {
+        if (!isalnum(static_cast<unsigned char>(c)) &&
+            c != '.' && c != '_' && c != '-') {
+            throw invalid_argument(
+                "Invalid file name: contains forbidden characters"
+            );
+        }
+    }
+
+    ofstream file(normalizedPath);
     if (!file.is_open()) {
         return false;
     }

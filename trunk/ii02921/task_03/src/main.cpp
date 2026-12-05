@@ -6,54 +6,13 @@
 #include <cmath>
 #include <clocale>
 #include <exception>
-#include <cctype>
-#include <algorithm>
+#include <regex>
+#include <iomanip>
 #include "models.hpp"
 #include "pid_controller.hpp"
 #include "simulation.hpp"
 
 using namespace std;
-
-// ============================================================
-// ВАЛИДАЦИЯ ИМЕНИ ФАЙЛА (защита от Command / Path Injection)
-// ============================================================
-static bool isValidFileName(const string& filename)
-{
-    if (filename.empty()) {
-        return false;
-    }
-    if (filename.find("..") != string::npos) {
-        return false;
-    }
-    for (char c : filename) {
-        if (!std::isalnum(static_cast<unsigned char>(c)) &&
-            c != '.' && c != '_' && c != '-') {
-            return false;
-        }
-    }
-    return true;
-}
-
-// ============================================================
-// САНITIZАЦИЯ СТРОК ДЛЯ ЛОГИРОВАНИЯ (защита от Logging Injection)
-// Удаляет переносы строк и другие управляющие символы,
-// чтобы злоумышленник не мог "подделать" лог.
-// ============================================================
-static string sanitizeForLog(const string& input)
-{
-    string output;
-    output.reserve(input.size());
-    for (char c : input) {
-        if (c == '\n' || c == '\r' || c == '\t' ||
-            static_cast<unsigned char>(c) < 32) {
-            output += ' ';  // Заменяем управляющие символы пробелом
-        }
-        else {
-            output += c;
-        }
-    }
-    return output;
-}
 
 // ============================================================
 // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ВВОДА
@@ -190,35 +149,33 @@ int main()
         string fileName;
         cin >> fileName;
 
-        // ✅ ЗАЩИТА ОТ INJECTION: валидация имени файла
-        if (!isValidFileName(fileName)) {
+        // ✅ ЗАЩИТА ОТ INJECTION: строгая regex-валидация
+        regex safePattern("^[a-zA-Z0-9._-]+$");
+        if (!regex_match(fileName, safePattern)) {
             cerr << "\n[ERROR] Invalid file name. "
                 << "Use only letters, numbers, dots, underscores, and hyphens.\n";
             return 1;
         }
 
         if (exportSimulationCSV(result, fileName)) {
-            // ✅ ЗАЩИТА ОТ LOGGING INJECTION: санитизация перед выводом
-            const string safeFileName = sanitizeForLog(fileName);
+            // ✅ ЗАЩИТА ОТ LOGGING INJECTION: используем std::quoted
             cout << "[OK] Results successfully saved to "
-                << safeFileName << "\n";
+                << quoted(fileName) << "\n";
 
-            // Формируем команду (fileName уже проверен isValidFileName)
-            const string plotCommand = "python plot_results.py \"" + safeFileName + "\"";
+            // Формируем команду (fileName уже проверен regex)
+            string plotCommand = "python plot_results.py " + quoted(fileName);
             cout << "[INFO] Generating plot automatically...\n";
 
             // ✅ ЗАЩИТА ОТ COMMAND INJECTION:
-            // fileName прошёл isValidFileName → содержит только [a-zA-Z0-9._-]
-            // Это гарантирует, что в system() не попадут ; | & $ ` и т.д.
+            // fileName прошёл regex_match → содержит только [a-zA-Z0-9._-]
             int ret = std::system(plotCommand.c_str());
             if (ret != 0) {
                 cout << "[WARNING] Failed to run Python plot script.\n";
                 cout << "Make sure Python is installed and added to PATH, "
                     << "and 'matplotlib' is installed.\n";
                 // ✅ ЗАЩИТА ОТ LOGGING INJECTION
-                const string safeCommand = sanitizeForLog(plotCommand);
                 cout << "You can still plot it manually later by running: "
-                    << safeCommand << "\n";
+                    << quoted(plotCommand) << "\n";
             }
         }
         else {
