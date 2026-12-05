@@ -83,6 +83,6 @@ if __name__ == "__main__":
 
     try:
         build_graph(csv_filename)
-    except Exception as error:
+    except Exception:
         print("Ошибка построения графика:", error)
         sys.exit(1)

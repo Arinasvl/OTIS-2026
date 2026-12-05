@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include <cmath>
+#include <memory>
 #include <string>
 #include "models.hpp"
 
@@ -11,15 +12,15 @@ TEST(ModelsTest, LinearModelCalculatesCorrectly)
     Model1_10 model(0.5, 2.0, 3.0);
 
     // y(t+1) = 0.5*4 + 2*1 + 3*0 = 4.0
-    double first = model.calculateNext(4.0, 1.0, 0.1);
+    const double first = model.calculateNext(4.0, 1.0, 0.1);
     EXPECT_DOUBLE_EQ(first, 4.0);
 
     // y(t+1) = 0.5*4 + 2*2 + 3*0 = 6.0
-    double second = model.calculateNext(4.0, 2.0, 0.1);
+    const double second = model.calculateNext(4.0, 2.0, 0.1);
     EXPECT_DOUBLE_EQ(second, 6.0);
 
     // y(t+1) = 0.5*4 + 2*0 + 3*1 = 5.0 (u(t-2)=1)
-    double third = model.calculateNext(4.0, 0.0, 0.1);
+    const double third = model.calculateNext(4.0, 0.0, 0.1);
     EXPECT_DOUBLE_EQ(third, 5.0);
 }
 
@@ -46,7 +47,6 @@ TEST(ModelsTest, LinearModelShowsDelayEffect)
 TEST(ModelsTest, LinearModelResetClearsInputHistory)
 {
     Model1_10 model(0.0, 1.0, 1.0);
-
     model.calculateNext(0.0, 5.0, 0.1);
     model.calculateNext(0.0, 7.0, 0.1);
     model.reset();
@@ -63,8 +63,8 @@ TEST(ModelsTest, NonlinearModelCalculatesCorrectly)
     Model2_4 model(2.0, 3.0);
 
     // y(t+1) = 2*1*cos(1) + 3*ln(1+|1|) = 2*cos(1) + 3*ln(2)
-    double result = model.calculateNext(1.0, 1.0, 0.1);
-    double expected = 2.0 * cos(1.0) + 3.0 * log(2.0);
+    const double result = model.calculateNext(1.0, 1.0, 0.1);
+    const double expected = 2.0 * std::cos(1.0) + 3.0 * std::log(2.0);
     EXPECT_NEAR(result, expected, 1e-9);
 }
 
@@ -76,13 +76,13 @@ TEST(ModelsTest, NonlinearModelHandlesNegativeInput)
     Model2_4 model(0.0, 1.0);
 
     // y = 0 + 1*ln(1+|-5|) = ln(6)
-    double result = model.calculateNext(0.0, -5.0, 0.1);
-    EXPECT_NEAR(result, log(6.0), 1e-9);
+    const double result = model.calculateNext(0.0, -5.0, 0.1);
+    EXPECT_NEAR(result, std::log(6.0), 1e-9);
 
     // Положительное u даёт тот же результат
     model.reset();
-    double sameResult = model.calculateNext(0.0, 5.0, 0.1);
-    EXPECT_NEAR(sameResult, log(6.0), 1e-9);
+    const double sameResult = model.calculateNext(0.0, 5.0, 0.1);
+    EXPECT_NEAR(sameResult, std::log(6.0), 1e-9);
 }
 
 // ============================================================
@@ -94,7 +94,7 @@ TEST(ModelsTest, DifferentialModelUsesEulerMethod)
 
     // dy/dt = -1*2 - 1*4 + 1*3 = -3
     // y(t+1) = 2 + 0.1*(-3) = 1.7
-    double result = model.calculateNext(2.0, 3.0, 0.1);
+    const double result = model.calculateNext(2.0, 3.0, 0.1);
     EXPECT_DOUBLE_EQ(result, 1.7);
 }
 
@@ -105,11 +105,11 @@ TEST(ModelsTest, DifferentialModelQuadraticTermSlowsGrowth)
 {
     // Без квадратичного члена
     Model3_8 withoutQuad(1.0, 0.0, 1.0);
-    double y1 = withoutQuad.calculateNext(2.0, 3.0, 0.1);
+    const double y1 = withoutQuad.calculateNext(2.0, 3.0, 0.1);
 
     // С квадратичным членом
     Model3_8 withQuad(1.0, 1.0, 1.0);
-    double y2 = withQuad.calculateNext(2.0, 3.0, 0.1);
+    const double y2 = withQuad.calculateNext(2.0, 3.0, 0.1);
 
     // Квадратичный член уменьшает dy/dt, поэтому y2 < y1
     EXPECT_LT(y2, y1);
@@ -120,9 +120,9 @@ TEST(ModelsTest, DifferentialModelQuadraticTermSlowsGrowth)
 // ============================================================
 TEST(ModelsTest, AllModelsReturnCorrectNames)
 {
-    Model1_10 m1(0.5, 1.0, 0.2);
-    Model2_4  m2(1.0, 1.0);
-    Model3_8  m3(1.0, 0.0, 1.0);
+    const Model1_10 m1(0.5, 1.0, 0.2);
+    const Model2_4  m2(1.0, 1.0);
+    const Model3_8  m3(1.0, 0.0, 1.0);
 
     EXPECT_EQ(m1.getName(), "Model 1.10 - Distributed Control Window Model");
     EXPECT_EQ(m2.getName(), "Model 2.4 - Logarithmic Multi-Variable Interaction");
@@ -134,12 +134,9 @@ TEST(ModelsTest, AllModelsReturnCorrectNames)
 // ============================================================
 TEST(ModelsTest, PolymorphicCallThroughBasePointer)
 {
-    // Создаём модель через unique_ptr базового класса
     std::unique_ptr<Model> model = std::make_unique<Model3_8>(1.0, 0.0, 2.0);
 
-    // Вызываем calculateNext через базовый указатель
-    double result = model->calculateNext(4.0, 3.0, 0.1);
-
+    const double result = model->calculateNext(4.0, 3.0, 0.1);
     // dy/dt = -1*4 - 0 + 2*3 = 2, y(t+1) = 4 + 0.1*2 = 4.2
     EXPECT_NEAR(result, 4.2, 1e-9);
     EXPECT_EQ(model->getName(), "Model 3.8 - Combined Linear-Quadratic Decay");

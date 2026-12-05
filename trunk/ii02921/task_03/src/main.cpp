@@ -6,7 +6,7 @@
 #include <cmath>
 #include <clocale>
 #include <exception>
-
+#include <cctype>       // <-- ДОБАВЛЕНО: для std::isalnum
 #include "models.hpp"
 #include "pid_controller.hpp"
 #include "simulation.hpp"
@@ -14,9 +14,28 @@
 using namespace std;
 
 // ============================================================
+// ВАЛИДАЦИЯ ИМЕНИ ФАЙЛА (Защита от Command Injection)
+// ============================================================
+bool isValidFileName(const string& filename) {
+    if (filename.empty()) {
+        return false;
+    }
+    // Запрещаем обход директорий
+    if (filename.find("..") != string::npos) {
+        return false;
+    }
+    // Разрешаем только буквы, цифры, точки, подчеркивания и дефисы
+    for (char c : filename) {
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '_' && c != '-') {
+            return false;
+        }
+    }
+    return true;
+}
+
+// ============================================================
 // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ВВОДА
 // ============================================================
-
 double readDouble(const string& message)
 {
     double value;
@@ -54,11 +73,9 @@ int readInt(const string& message)
 // ============================================================
 // ГЛАВНАЯ ФУНКЦИЯ
 // ============================================================
-
 int main()
 {
     setlocale(LC_ALL, "");
-
     try
     {
         cout << "====================================\n";
@@ -104,7 +121,6 @@ int main()
             double b = readDouble("Enter b: ");
             model = make_unique<Model3_8>(a1, a2, b);
         }
-
         cout << "\nSelected model: " << model->getName() << "\n";
 
         // 2. Настройка PID-регулятора
@@ -159,25 +175,26 @@ int main()
         // 5. Вывод результатов
         printSimulationResults(result);
 
-        // 6. Сохранение в CSV
-                // 6. Сохранение в CSV и автоматический запуск графиков
+        // 6. Сохранение в CSV и автоматический запуск графиков
         cout << "\nEnter CSV file name (e.g., result.csv): ";
         string fileName;
         cin >> fileName;
+
+        // ✅ ЗАЩИТА ОТ INJECTION: Проверяем имя файла перед использованием
+        if (!isValidFileName(fileName)) {
+            cerr << "\n[ERROR] Invalid file name. Use only letters, numbers, dots, underscores, and hyphens.\n";
+            return 1;
+        }
 
         if (exportSimulationCSV(result, fileName))
         {
             cout << "[OK] Results successfully saved to " << fileName << "\n";
 
-            // Формируем команду для запуска Python-скрипта
-            // Оборачиваем имя файла в кавычки на случай, если в нём есть пробелы
+            // Теперь безопасно формировать команду, так как fileName проверен
             string plotCommand = "python plot_results.py \"" + fileName + "\"";
-
             cout << "[INFO] Generating plot automatically...\n";
 
-            // Запускаем команду через системную оболочку
             int ret = std::system(plotCommand.c_str());
-
             if (ret != 0)
             {
                 cout << "[WARNING] Failed to run Python plot script.\n";
@@ -197,6 +214,5 @@ int main()
         cerr << "\nPROGRAM ERROR: " << e.what() << "\n";
         return 1;
     }
-
     return 0;
 }
