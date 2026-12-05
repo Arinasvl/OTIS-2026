@@ -7,6 +7,16 @@
 #include "models.hpp"
 #include "pid_controller.hpp"
 
+#include <stdexcept>
+
+class SimulationError : public std::runtime_error
+{
+public:
+    explicit SimulationError(const std::string& message)
+        : std::runtime_error(message)
+    {}
+};
+
 /**
  * @brief Режим проведения моделирования.
  *

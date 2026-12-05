@@ -93,7 +93,12 @@ SimulationResult runSimulation(
 
         if (!isfinite(nextY))
         {
-            throw runtime_error("The mathematical model returned a non-finite value");
+            if (!isfinite(nextY))
+            {
+                throw SimulationError(
+                    "The mathematical model returned a non-finite value"
+                );
+            }
         }
 
         y = nextY;

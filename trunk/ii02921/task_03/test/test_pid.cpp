@@ -16,7 +16,7 @@ TEST(PIDControllerTest, ConstructorSetsCoefficients)
 }
 
 // ============================================================
-// ТЕСТ 2. Конструктор выбрасывает исключение при minOutput >= maxOutput
+// ТЕСТ 2. Некорректные пределы вызывают исключение
 // ============================================================
 TEST(PIDControllerTest, InvalidLimitsThrowException)
 {
@@ -31,7 +31,7 @@ TEST(PIDControllerTest, InvalidLimitsThrowException)
 }
 
 // ============================================================
-// ТЕСТ 3. Нулевой шаг времени вызывает исключение
+// ТЕСТ 3. Нулевой или отрицательный шаг времени недопустим
 // ============================================================
 TEST(PIDControllerTest, ZeroTimeStepThrowsException)
 {
@@ -41,51 +41,49 @@ TEST(PIDControllerTest, ZeroTimeStepThrowsException)
 }
 
 // ============================================================
-// ТЕСТ 4. Только P-составляющая: выход = Kp * ошибка
+// ТЕСТ 4. Только пропорциональная составляющая
 // ============================================================
 TEST(PIDControllerTest, ProportionalOnlyResponse)
 {
     PIDController pid(2.0, 0.0, 0.0, -100.0, 100.0);
 
-    // Первый шаг: previousError = 0, error = 5
-    // deltaP = 2.0 * (5 - 0) = 10
+    // Первый шаг после сброса: пропорциональная часть даёт десятку
     const double output = pid.calculate(5.0, 0.1);
     EXPECT_DOUBLE_EQ(output, 10.0);
 }
 
 // ============================================================
-// ТЕСТ 5. Только I-составляющая: выход накапливается
+// ТЕСТ 5. Только интегральная составляющая
 // ============================================================
 TEST(PIDControllerTest, IntegralAccumulates)
 {
     PIDController pid(0.0, 1.0, 0.0, -100.0, 100.0);
 
-    // Шаг 1: deltaI = 1.0 * 5.0 * 0.1 = 0.5, output = 0 + 0.5 = 0.5
+    // Первый шаг: интегратор накапливает половину единицы
     const double first = pid.calculate(5.0, 0.1);
     EXPECT_DOUBLE_EQ(first, 0.5);
 
-    // Шаг 2: deltaI = 0.5, output = 0.5 + 0.5 = 1.0
+    // Второй шаг: накопленная сумма удваивается
     const double second = pid.calculate(5.0, 0.1);
     EXPECT_DOUBLE_EQ(second, 1.0);
 
-    // Шаг 3: output = 1.5
+    // Третий шаг: накопление продолжается равномерно
     const double third = pid.calculate(5.0, 0.1);
     EXPECT_DOUBLE_EQ(third, 1.5);
 }
 
 // ============================================================
-// ТЕСТ 6. Только D-составляющая: реагирует на изменение ошибки
+// ТЕСТ 6. Только дифференциальная составляющая
 // ============================================================
 TEST(PIDControllerTest, DerivativeReactsToErrorChange)
 {
     PIDController pid(0.0, 0.0, 1.0, -1000.0, 1000.0);
 
-    // Шаг 1: deltaD = (1.0/0.1) * (5 - 0 + 0) = 50
+    // Первый шаг: производная реагирует на скачок ошибки
     const double first = pid.calculate(5.0, 0.1);
     EXPECT_DOUBLE_EQ(first, 50.0);
 
-    // Шаг 2: deltaD = (1.0/0.1) * (5 - 2*5 + 0) = -50
-    // output = 50 + (-50) = 0
+    // Второй шаг: ошибка перестала меняться, производная гасит прошлый выброс
     const double second = pid.calculate(5.0, 0.1);
     EXPECT_DOUBLE_EQ(second, 0.0);
 }
@@ -97,7 +95,7 @@ TEST(PIDControllerTest, OutputDoesNotExceedMaximum)
 {
     PIDController pid(100.0, 0.0, 0.0, -5.0, 5.0);
 
-    // deltaP = 100 * 10 = 1000, но ограничен maxOutput = 5
+    // Расчётное значение远超 превышает верхний предел, ожидается насыщение
     const double output = pid.calculate(10.0, 0.1);
     EXPECT_LE(output, 5.0);
     EXPECT_DOUBLE_EQ(output, 5.0);
@@ -115,24 +113,23 @@ TEST(PIDControllerTest, OutputDoesNotGoBelowMinimum)
 }
 
 // ============================================================
-// ТЕСТ 9. Anti-windup: интеграл не накапливается при насыщении
+// ТЕСТ 9. Анти-виндап не даёт интегратору разгоняться
 // ============================================================
 TEST(PIDControllerTest, AntiWindupPreventsIntegralGrowth)
 {
     PIDController pid(0.0, 10.0, 0.0, -5.0, 5.0);
 
-    // deltaI = 10 * 10 * 0.1 = 10 > maxOutput
-    // Anti-windup обнуляет deltaI → output = 0
+    // Приращение интегратора выходит за предел, анти-виндап его обнуляет
     const double first = pid.calculate(10.0, 0.1);
     EXPECT_DOUBLE_EQ(first, 0.0);
 
-    // Даже после нескольких шагов интеграл не должен "разгоняться"
+    // Повторные шаги не должны разгонять интегратор
     const double second = pid.calculate(10.0, 0.1);
     EXPECT_DOUBLE_EQ(second, 0.0);
 }
 
 // ============================================================
-// ТЕСТ 10. Reset очищает историю ошибок
+// ТЕСТ 10. Сброс очищает историю ошибок
 // ============================================================
 TEST(PIDControllerTest, ResetClearsPreviousErrors)
 {
@@ -141,26 +138,26 @@ TEST(PIDControllerTest, ResetClearsPreviousErrors)
     pid.calculate(3.0, 0.1);
     pid.reset();
 
-    // После reset previousError = 0, поэтому deltaP = 1.0 * (3 - 0) = 3
+    // После сброса история ошибок пуста, ожидаем тройку
     const double output = pid.calculate(3.0, 0.1);
     EXPECT_DOUBLE_EQ(output, 3.0);
 }
 
 // ============================================================
-// ТЕСТ 11. Reset с начальным управляющим воздействием
+// ТЕСТ 11. Сброс с начальным управляющим воздействием
 // ============================================================
 TEST(PIDControllerTest, ResetWithInitialOutput)
 {
     PIDController pid(1.0, 0.0, 0.0, -100.0, 100.0);
     pid.reset(5.0);
 
-    // previousOutput = 5, deltaP = 0, deltaI = 0, deltaD = 0
+    // Регулятор стартует с заданным воздействием и удерживает его
     const double output = pid.calculate(0.0, 0.1);
     EXPECT_DOUBLE_EQ(output, 5.0);
 }
 
 // ============================================================
-// ТЕСТ 12. Reset ограничивает initialOutput допустимым диапазоном
+// ТЕСТ 12. Сброс ограничивает начальное воздействие диапазоном
 // ============================================================
 TEST(PIDControllerTest, ResetClampsInitialOutput)
 {
