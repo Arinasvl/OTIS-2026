@@ -10,9 +10,10 @@
 using namespace std;
 
 // ============================================================
-// ВАЛИДАЦИЯ ИМЕНИ ФАЙЛА (Защита от Path Injection)
+// ВАЛИДАЦИЯ ИМЕНИ ФАЙЛА (защита от Path Injection)
 // ============================================================
-static bool isValidFileName(const string& filename) {
+static bool isValidFileName(const string& filename)
+{
     if (filename.empty()) {
         return false;
     }
@@ -20,9 +21,10 @@ static bool isValidFileName(const string& filename) {
     if (filename.find("..") != string::npos) {
         return false;
     }
-    // Разрешаем только буквы, цифры, точки, подчеркивания и дефисы
+    // Разрешаем только безопасные символы
     for (char c : filename) {
-        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '_' && c != '-') {
+        if (!std::isalnum(static_cast<unsigned char>(c)) &&
+            c != '.' && c != '_' && c != '-') {
             return false;
         }
     }
@@ -41,16 +43,16 @@ static void validateConfig(const SimulationConfig& config)
         !isfinite(config.initialY) || !isfinite(config.epsilon)) {
         throw invalid_argument("Simulation parameters must be finite");
     }
-
-    // ✅ ИСПРАВЛЕНО: Объединенные условия вместо вложенных if
     if (config.mode == SimulationMode::FixedSteps && config.steps <= 0) {
         throw invalid_argument("Number of steps must be greater than zero");
     }
-    if (config.mode == SimulationMode::UntilSettled && config.epsilon <= 0.0) {
-        throw invalid_argument("Epsilon must be greater than zero");
-    }
-    if (config.mode == SimulationMode::UntilSettled && config.maxSteps <= 0) {
-        throw invalid_argument("Maximum number of steps must be greater than zero");
+    if (config.mode == SimulationMode::UntilSettled) {
+        if (config.epsilon <= 0.0) {
+            throw invalid_argument("Epsilon must be greater than zero");
+        }
+        if (config.maxSteps <= 0) {
+            throw invalid_argument("Maximum number of steps must be greater than zero");
+        }
     }
 }
 
@@ -82,12 +84,15 @@ SimulationResult runSimulation(
         0.0
         });
 
-    if (config.mode == SimulationMode::UntilSettled && fabs(initialError) <= config.epsilon) {
+    if (config.mode == SimulationMode::UntilSettled &&
+        fabs(initialError) <= config.epsilon) {
         result.settled = true;
         return result;
     }
 
-    int totalSteps = (config.mode == SimulationMode::FixedSteps) ? config.steps : config.maxSteps;
+    int totalSteps = (config.mode == SimulationMode::FixedSteps)
+        ? config.steps
+        : config.maxSteps;
 
     for (int i = 1; i <= totalSteps; i++) {
         double error = config.setpoint - y;
@@ -112,7 +117,8 @@ SimulationResult runSimulation(
             });
         result.stepsPerformed = i;
 
-        if (config.mode == SimulationMode::UntilSettled && fabs(nextError) <= config.epsilon) {
+        if (config.mode == SimulationMode::UntilSettled &&
+            fabs(nextError) <= config.epsilon) {
             result.settled = true;
             break;
         }
@@ -167,13 +173,18 @@ void printSimulationResults(const SimulationResult& result)
 }
 
 // ============================================================
-// ЭКСПОРТ В CSV
+// ЭКСПОРТ В CSV (с защитой от Path Injection)
 // ============================================================
-bool exportSimulationCSV(const SimulationResult& result, const string& fileName)
+bool exportSimulationCSV(
+    const SimulationResult& result,
+    const string& fileName
+)
 {
-    // ✅ ИСПРАВЛЕНО: Проверка имени файла перед открытием (Path Injection)
+    // ✅ ЗАЩИТА ОТ PATH INJECTION
     if (!isValidFileName(fileName)) {
-        throw invalid_argument("Invalid file name: contains forbidden characters or path traversal (..)");
+        throw invalid_argument(
+            "Invalid file name: contains forbidden characters or path traversal"
+        );
     }
 
     ofstream file(fileName);
